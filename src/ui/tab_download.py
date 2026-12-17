@@ -6,9 +6,14 @@ from tkinter import filedialog
 import customtkinter as ctk
 
 from src.core.downloader import DownloadJob
-from src.core.presets import PRESETS
+from src.core.presets import (AUDIO_FORMATS, AUDIO_QUALITIES, LOSSLESS_AUDIO,
+                              PRESETS, VIDEO_RESOLUTIONS)
 from src.ui.common import (ACCENT, ACCENT_HOVER, CARD, ERR, MUTED, OK, WARN,
                            human_eta, human_size, open_folder)
+
+
+def _key_for(mapping: dict[str, str], value: str) -> str:
+    return next((k for k, v in mapping.items() if v == value), next(iter(mapping)))
 
 
 def _short(text: str, limit: int = 72) -> str:
@@ -36,7 +41,11 @@ class JobRow(ctk.CTkFrame):
         self.bar.grid(row=1, column=0, sticky="ew", padx=12, pady=(6, 0))
 
         preset = PRESETS[job.preset_key]
-        self.status = ctk.CTkLabel(self, text=f"Menunggu antrean • {preset.label}", anchor="w",
+        if preset.is_audio:
+            extra = job.audio_format.upper() if job.audio_format in LOSSLESS_AUDIO else f"{job.audio_format.upper()} ({job.audio_quality})"
+        else:
+            extra = "Auto" if job.video_res == "auto" else f"≤{job.video_res}p"
+        self.status = ctk.CTkLabel(self, text=f"Menunggu antrean • {preset.label} [{extra}]", anchor="w",
                                    text_color=MUTED, font=ctk.CTkFont(size=12))
         self.status.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12, pady=(2, 8))
         self._indeterminate = False
@@ -154,8 +163,32 @@ class DownloadTab(ctk.CTkFrame):
             ctk.CTkLabel(radios, text=preset.description, text_color=MUTED,
                          font=ctk.CTkFont(size=11)).grid(row=i, column=1, sticky="w", padx=(12, 0))
 
+        qual_row = ctk.CTkFrame(opts, fg_color="transparent")
+        qual_row.grid(row=1, column=0, columnspan=2, sticky="ew", padx=12, pady=(8, 0))
+        ctk.CTkLabel(qual_row, text="Resolusi Video", font=ctk.CTkFont(weight="bold")).grid(
+            row=0, column=0, sticky="w")
+        self.res_var = ctk.StringVar(value=_key_for(VIDEO_RESOLUTIONS, cfg.get("video_res")))
+        self.res_menu = ctk.CTkOptionMenu(qual_row, values=list(VIDEO_RESOLUTIONS), variable=self.res_var,
+                                          width=145, fg_color=ACCENT, button_color=ACCENT_HOVER,
+                                          command=lambda v: cfg.set("video_res", VIDEO_RESOLUTIONS[v]))
+        self.res_menu.grid(row=0, column=1, padx=(8, 14), sticky="w")
+
+        ctk.CTkLabel(qual_row, text="Format Audio", font=ctk.CTkFont(weight="bold")).grid(
+            row=0, column=2, sticky="w")
+        self.audio_fmt_var = ctk.StringVar(value=_key_for(AUDIO_FORMATS, cfg.get("audio_format")))
+        self.audio_fmt_menu = ctk.CTkOptionMenu(qual_row, values=list(AUDIO_FORMATS), variable=self.audio_fmt_var,
+                                                width=150, fg_color=ACCENT, button_color=ACCENT_HOVER,
+                                                command=self._audio_fmt_changed)
+        self.audio_fmt_menu.grid(row=0, column=3, padx=(8, 6), sticky="w")
+
+        self.audio_qual_var = ctk.StringVar(value=_key_for(AUDIO_QUALITIES, cfg.get("audio_quality")))
+        self.audio_qual_menu = ctk.CTkOptionMenu(qual_row, values=list(AUDIO_QUALITIES), variable=self.audio_qual_var,
+                                                 width=140, fg_color=ACCENT, button_color=ACCENT_HOVER,
+                                                 command=lambda v: cfg.set("audio_quality", AUDIO_QUALITIES[v]))
+        self.audio_qual_menu.grid(row=0, column=4, sticky="w")
+
         switches = ctk.CTkFrame(opts, fg_color="transparent")
-        switches.grid(row=1, column=0, columnspan=2, sticky="ew", padx=12, pady=(8, 0))
+        switches.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12, pady=(8, 0))
         self.clean_var = ctk.BooleanVar(value=bool(cfg.get("auto_clean")))
         self.clean_switch = ctk.CTkSwitch(switches, text="Otomatis hapus metadata (anti-label CapCut) setelah download",
                                           variable=self.clean_var, progress_color=ACCENT,
@@ -168,7 +201,7 @@ class DownloadTab(ctk.CTkFrame):
             row=0, column=1, sticky="w", padx=(24, 0))
 
         out = ctk.CTkFrame(opts, fg_color="transparent")
-        out.grid(row=2, column=0, columnspan=2, sticky="ew", padx=12, pady=10)
+        out.grid(row=3, column=0, columnspan=2, sticky="ew", padx=12, pady=10)
         out.grid_columnconfigure(1, weight=1)
         ctk.CTkLabel(out, text="Simpan ke", font=ctk.CTkFont(weight="bold")).grid(row=0, column=0, padx=(0, 10))
         self.out_var = ctk.StringVar(value=cfg.get("output_dir"))
@@ -210,7 +243,17 @@ class DownloadTab(ctk.CTkFrame):
         key = self.preset_var.get()
         if save:
             self.app.config_store.set("preset", key)
-        self.clean_switch.configure(state="disabled" if PRESETS[key].is_audio else "normal")
+        is_audio = PRESETS[key].is_audio
+        fmt = AUDIO_FORMATS[self.audio_fmt_var.get()]
+        self.clean_switch.configure(state="disabled" if is_audio else "normal")
+        self.res_menu.configure(state="disabled" if is_audio else "normal")
+        self.audio_fmt_menu.configure(state="normal" if is_audio else "disabled")
+        self.audio_qual_menu.configure(state="normal" if (is_audio and fmt not in LOSSLESS_AUDIO) else "disabled")
+
+    def _audio_fmt_changed(self, label: str) -> None:
+        fmt = AUDIO_FORMATS[label]
+        self.app.config_store.set("audio_format", fmt)
+        self._preset_changed(save=False)
 
     def paste(self) -> None:
         try:
@@ -245,8 +288,14 @@ class DownloadTab(ctk.CTkFrame):
         cfg = self.app.config_store
         cfg.set("output_dir", out_dir)
         preset = self.preset_var.get()
+        video_res = VIDEO_RESOLUTIONS[self.res_var.get()]
+        audio_fmt = AUDIO_FORMATS[self.audio_fmt_var.get()]
+        audio_qual = AUDIO_QUALITIES[self.audio_qual_var.get()]
         for url in urls:
             job = DownloadJob(url=url, preset_key=preset, output_dir=out_dir,
+                              video_res=video_res,
+                              audio_format=audio_fmt,
+                              audio_quality=audio_qual,
                               auto_clean=self.clean_var.get() and not PRESETS[preset].is_audio,
                               allow_playlist=self.playlist_var.get(),
                               cookies_browser=cfg.get("cookies_browser"))

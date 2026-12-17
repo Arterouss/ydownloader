@@ -41,6 +41,9 @@ def _default_output_dir() -> str:
 DEFAULTS: dict = {
     "output_dir": _default_output_dir(),
     "preset": "video_max",
+    "video_res": "auto",
+    "audio_format": "mp3",
+    "audio_quality": "0",
     "auto_clean": False,
     "allow_playlist": False,
     "cleaner_overwrite": False,

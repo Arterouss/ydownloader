@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Callable
 
 from src.core.cleaner import CleanError, clean_metadata
-from src.core.presets import PRESETS
+from src.core.presets import PRESETS, preset_args
 from src.core.tools import Engine, find_ffmpeg, kill_tree, popen_hidden
 
 TAG_PROG = "[YFT-PROG]"
@@ -27,8 +27,8 @@ OUTPUT_TEMPLATE = "%(title).150B [%(id)s].%(ext)s"
 PP_LABELS = {
     "Merger": "Menggabungkan video + audio…",
     "FFmpegMerger": "Menggabungkan video + audio…",
-    "ExtractAudio": "Mengonversi ke MP3…",
-    "FFmpegExtractAudio": "Mengonversi ke MP3…",
+    "ExtractAudio": "Mengonversi audio…",
+    "FFmpegExtractAudio": "Mengonversi audio…",
     "VideoConvertor": "Mengonversi video…",
     "VideoRemuxer": "Remux video…",
     "FixupM3u8": "Memperbaiki container…",
@@ -50,6 +50,9 @@ class DownloadJob:
     url: str
     preset_key: str
     output_dir: str
+    video_res: str = "auto"
+    audio_format: str = "mp3"
+    audio_quality: str = "0"
     auto_clean: bool = False
     allow_playlist: bool = False
     cookies_browser: str = "none"
@@ -72,8 +75,12 @@ class DownloadJob:
 
 
 def build_command(engine: Engine, job: DownloadJob, ffmpeg: str | None) -> list[str]:
-    preset = PRESETS[job.preset_key]
-    cmd = list(engine.command) + list(preset.args)
+    cmd = list(engine.command) + preset_args(
+        job.preset_key,
+        video_res=job.video_res,
+        audio_format=job.audio_format,
+        audio_quality=job.audio_quality,
+    )
     cmd += [
         "--newline", "--progress", "--no-simulate", "--color", "never",
         "-P", job.output_dir,

@@ -8,10 +8,10 @@ Aplikasi desktop Windows untuk download video/audio dari YouTube, TikTok, Instag
 | --- | --- | --- |
 | Download → **Video Max** | Kualitas tertinggi (s.d. 4K) + audio terbaik → `.mp4` | `yt-dlp -f "bv*+ba/b" --merge-output-format mp4` |
 | Download → **Video Editing Safe** | Kualitas tertinggi tanpa AV1 (VP9/H.264) + AAC → `.mp4` | `yt-dlp -f "bv*[vcodec!*=av01]+ba[ext=m4a]/bv*+ba/b" --merge-output-format mp4` |
-| Download → **Audio Saja** | MP3 VBR kualitas tertinggi | `yt-dlp -x --audio-format mp3 --audio-quality 0` |
-| **Anti-Label CapCut** | Hapus metadata tanpa re-encode (batch, drag & drop) | `ffmpeg -i IN.mp4 -map_metadata -1 -c copy OUT.mp4` |
+| Download → **Audio Saja** | Ekstrak audio ke MP3 / FLAC / WAV / M4A / OPUS | `yt-dlp -x --audio-format ... --audio-quality ...` |
+| **Anti-Label CapCut** | Hapus metadata tanpa re-encode (batch, drag & drop, pilih folder output) | `ffmpeg -i IN.mp4 -map_metadata -1 -c copy OUT.mp4` |
 
-Fitur lain: banyak link sekaligus (satu per baris), antrean + progress bar (kecepatan, ETA), tombol batal, opsi auto-hapus metadata setelah download, opsi playlist, cookies browser, update yt-dlp sekali klik, mode gelap/terang.
+Fitur lain: pilih batas resolusi video (Auto/4K/2K/1080p/720p/480p/360p), banyak link sekaligus (satu per baris), antrean + progress bar (kecepatan, ETA), tombol batal, opsi auto-hapus metadata setelah download, opsi playlist, cookies browser, update yt-dlp sekali klik, mode gelap/terang.
 
 ## Menjalankan dari source
 
